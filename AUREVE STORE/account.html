@@ -1,0 +1,286 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>My Account | AUREVÉ</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+    <style>
+        body {
+            background: #f3f4f6;
+            color: #111214;
+        }
+
+        .navbar {
+            background: #111214;
+        }
+
+        .brand {
+            color: #C2C6CC;
+            letter-spacing: 4px;
+            font-weight: bold;
+        }
+
+        .sidebar, .content-card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.04);
+        }
+
+        .sidebar a {
+            display: block;
+            color: #34373D;
+            text-decoration: none;
+            padding: 12px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+        }
+
+        .sidebar a:hover, .sidebar a.active {
+            background: #111214;
+            color: white;
+        }
+
+        .muted {
+            color: #9298A1;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            background: #e9ecef;
+            font-size: 12px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+
+<body>
+
+
+<nav class="navbar navbar-dark px-4 py-3">
+    <a class="navbar-brand brand" href="index.html">AUREVÉ</a>
+
+    <div class="d-flex align-items-center gap-3">
+
+        <a href="shop.html" class="btn btn-outline-light btn-sm">
+            <i class="bi bi-bag"></i> Continue Shopping
+        </a>
+
+        <button class="btn btn-outline-light btn-sm" onclick="logout()">
+            <i class="bi bi-box-arrow-right"></i> Logout
+        </button>
+
+    </div>
+</nav>
+
+<div class="container py-5">
+
+    <div class="mb-4">
+        <h2 class="fw-bold">My Account</h2>
+        <p class="muted">Manage your AUREVÉ account and orders.</p>
+    </div>
+
+    <div class="row g-4">
+
+        <!-- SIDEBAR -->
+        <div class="col-lg-3">
+            <div class="sidebar">
+                <h5 class="fw-bold mb-3">My Account</h5>
+
+                <a href="#profile" class="active">My Profile</a>
+                <a href="#orders">My Orders</a>
+            </div>
+        </div>
+
+        <!-- MAIN CONTENT -->
+        <div class="col-lg-9">
+
+            <!-- PROFILE -->
+            <section class="content-card mb-4" id="profile">
+
+                <h5 class="fw-bold mb-4">Personal Information</h5>
+
+                <p class="muted mb-1">Full Name</p>
+                <h6 id="customerName">Loading...</h6>
+
+                <hr>
+
+                <p class="muted mb-1">Email Address</p>
+                <h6 id="customerEmail">Loading...</h6>
+
+                <hr>
+
+                <p class="muted mb-1">Phone Number</p>
+                <h6 id="customerPhone">Loading...</h6>
+
+            </section>
+
+            <!-- ORDERS -->
+            <section class="content-card" id="orders">
+
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h5 class="fw-bold mb-0">My Orders</h5>
+
+                    <button class="btn btn-outline-dark btn-sm"
+                            onclick="displayCustomerOrders()">
+                        Refresh
+                    </button>
+                </div>
+
+                <div class="table-responsive">
+
+                    <table class="table align-middle">
+
+                        <thead>
+                            <tr>
+                                <th>Order ID</th>
+                                <th>Amount</th>
+                                <th>Payment</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="customerOrdersBody"></tbody>
+
+                    </table>
+
+                </div>
+
+                <p id="noCustomerOrders"
+                   class="text-center muted py-4"
+                   style="display:none;">
+                    You haven't placed any orders yet.
+                </p>
+
+            </section>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+    // Check customer login
+    const customerSession = sessionStorage.getItem(
+        "aureveCustomerLoggedIn"
+    );
+
+    if (!customerSession) {
+        window.location.replace("customer.html");
+    }
+
+    const loggedInCustomer = customerSession
+        ? JSON.parse(customerSession)
+        : null;
+
+    // Display customer profile
+    function displayProfile() {
+
+        if (!loggedInCustomer) return;
+
+        const customers = JSON.parse(
+            localStorage.getItem("aureveCustomers")
+        ) || [];
+
+        const customer = customers.find(
+            user => user.id === loggedInCustomer.id
+        );
+
+        if (!customer) {
+            sessionStorage.removeItem("aureveCustomerLoggedIn");
+            window.location.replace("customer.html");
+            return;
+        }
+
+        document.getElementById("customerName").textContent =
+            customer.name;
+
+        document.getElementById("customerEmail").textContent =
+            customer.email;
+
+        document.getElementById("customerPhone").textContent =
+            customer.phone;
+    }
+
+    // Display customer's orders
+    function displayCustomerOrders() {
+
+        if (!loggedInCustomer) return;
+
+        const orders = JSON.parse(
+            localStorage.getItem("aureveOrders")
+        ) || [];
+
+       const customerOrders = orders.filter(order =>
+    order.customerId === loggedInCustomer.id ||
+    (order.email || order.customer?.email || "").toLowerCase() ===
+    loggedInCustomer.email.toLowerCase()
+);
+
+        const tbody = document.getElementById(
+            "customerOrdersBody"
+        );
+
+        const noOrders = document.getElementById(
+            "noCustomerOrders"
+        );
+
+        tbody.innerHTML = "";
+
+        if (customerOrders.length === 0) {
+            noOrders.style.display = "block";
+            return;
+        }
+
+        noOrders.style.display = "none";
+
+        customerOrders.forEach(order => {
+
+            const row = document.createElement("tr");
+
+            const reference = document.createElement("td");
+            reference.textContent = order.reference || "N/A";
+
+            const amount = document.createElement("td");
+            amount.textContent =
+                "KSh " + Number(order.subtotal || 0).toLocaleString();
+
+            const payment = document.createElement("td");
+            payment.textContent = order.paymentMethod || "N/A";
+
+            const status = document.createElement("td");
+            const statusBadge = document.createElement("span");
+
+            statusBadge.className = "status";
+            statusBadge.textContent = order.orderStatus || "Received";
+
+            status.appendChild(statusBadge);
+
+            row.append(reference, amount, payment, status);
+
+            tbody.appendChild(row);
+        });
+    }
+
+    // Logout
+    function logout() {
+        sessionStorage.removeItem("aureveCustomerLoggedIn");
+        window.location.href = "customer.html";
+    }
+
+    displayProfile();
+    displayCustomerOrders();
+</script>
+
+</body>
+</html>
