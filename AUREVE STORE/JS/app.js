@@ -1,66 +1,36 @@
 
 // ==========================================
 // AUREVE PRODUCT CATALOGUE
+// MONGODB DATABASE CONNECTION
 // ==========================================
 
-const products = [
-    {
-        id: 1,
-        name: "Luxury Body Jelly",
-        category: "Body Care",
-        price: 650,
-        image: "https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?w=600"
-    },
-    {
-        id: 2,
-        name: "Signature Body Splash",
-        category: "Fragrance",
-        price: 850,
-        image: "https://images.unsplash.com/photo-1547887538-e3a2f32cb1cc?w=600"
-    },
-    {
-        id: 3,
-        name: "Hydrating Face Serum",
-        category: "Skincare",
-        price: 1200,
-        image: "https://images.unsplash.com/photo-1556229010-6c3f2c9ca5f8?w=600"
-    },
-    {
-        id: 4,
-        name: "Daily Body Lotion",
-        category: "Body Care",
-        price: 950,
-        image: "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=600"
-    },
-    {
-        id: 5,
-        name: "Premium Eau de Parfum",
-        category: "Fragrance",
-        price: 1800,
-        image: "https://images.unsplash.com/photo-1594035910387-fea47794261f?w=600"
-    },
-    {
-        id: 6,
-        name: "Gentle Face Cleanser",
-        category: "Skincare",
-        price: 750,
-        image: "https://images.unsplash.com/photo-1556228720-195a672e8a03?w=600"
-    },
-    {
-        id: 7,
-        name: "Daily Grooming Essentials",
-        category: "Personal Care",
-        price: 1100,
-        image: "https://images.unsplash.com/photo-1621607512214-68297480165e?w=600"
-    },
-    {
-        id: 8,
-        name: "Nourishing Body Butter",
-        category: "Body Care",
-        price: 1000,
-        image: "https://images.unsplash.com/photo-1601049541289-9b1b7bbbfe19?w=600"
+const API_URL = "https://aureve-backend-7bbo.onrender.com/api/products";
+
+let products = [];
+
+// LOAD PRODUCTS FROM MONGODB
+async function loadProducts() {
+    try {
+        const response = await fetch(API_URL);
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || "Could not load products.");
+        }
+
+        products = data.products.map(product => ({
+            ...product,
+            id: product._id,
+            price: Number(product.price)
+        }));
+
+    } catch (error) {
+        console.error("AUREVE product loading error:", error);
+        products = [];
+        alert("Unable to load products. Please check your backend connection.");
     }
-];
+}
+
 
 // ==========================================
 // WEBSITE SETTINGS
@@ -110,7 +80,7 @@ function loadCart() {
     }
 }
 
-let cart = loadCart();
+let cart = [];
 
 // ==========================================
 // SAVE CART
@@ -203,10 +173,10 @@ function displayProducts(items) {
                         ${formatPrice(product.price)}
                     </p>
 
-                    <button class="add-cart-btn"
-                        onclick="addToCart(${product.id})">
-                        ADD TO BAG +
-                    </button>
+                  <button class="add-cart-btn"
+    onclick="addToCart('${product.id}')">
+    ADD TO BAG +
+</button>
 
                 </div>
             </div>
@@ -319,16 +289,16 @@ function updateCart() {
                     ${formatPrice(item.price)} × ${item.quantity}
                 </p>
 
-                <button class="btn btn-sm btn-outline-dark"
-                    onclick="changeQuantity(${item.id}, -1)">-</button>
+              <button class="btn btn-sm btn-outline-dark"
+    onclick="changeQuantity('${item.id}', -1)">-</button>
 
-                <button class="btn btn-sm btn-outline-dark"
-                    onclick="changeQuantity(${item.id}, 1)">+</button>
+<button class="btn btn-sm btn-outline-dark"
+    onclick="changeQuantity('${item.id}', 1)">+</button>
 
-                <button class="btn btn-sm text-danger"
-                    onclick="removeFromCart(${item.id})">
-                    Remove
-                </button>
+<button class="btn btn-sm text-danger"
+    onclick="removeFromCart('${item.id}')">
+    Remove
+</button>
             </div>
 
             <strong>
@@ -369,13 +339,23 @@ function removeFromCart(productId) {
 // INITIALIZE WEBSITE
 // ==========================================
 
-if (isShopPage) {
-    filterProducts();
-} else {
-    displayProducts(products.slice(0, 4));
+async function initializeWebsite() {
+
+    await loadProducts();
+
+    // Load saved cart after products are available
+    cart = loadCart();
+
+    if (isShopPage) {
+        filterProducts();
+    } else {
+        displayProducts(products.slice(0, 4));
+    }
+
+    updateCart();
 }
 
-updateCart();
+initializeWebsite();
 // PROCEED TO CHECKOUT
 const checkoutButton = document.getElementById("checkoutButton");
 
