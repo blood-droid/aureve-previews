@@ -17,24 +17,14 @@ app.use("/api/products", productRoutes);
 // ORDER ROUTES
 const orderRoutes = require("./routes/orderRoutes");
 app.use("/api/orders", orderRoutes);
+
 // M-PESA ROUTES
 const mpesaRoutes = require("./routes/mpesaRoutes");
 app.use("/api/mpesa", mpesaRoutes);
 
-// CONNECT TO MONGODB ATLAS
-mongoose.connect(process.env.MONGODB_URI)
-    .then(() => {
-        console.log("Connected to MongoDB Atlas successfully!");
-
-        const PORT = process.env.PORT || 5000;
-
-        app.listen(PORT, () => {
-            console.log(`AUREVÉ Backend running on port ${PORT}`);
-        });
-    })
-    .catch((error) => {
-        console.error("MongoDB connection failed:", error.message);
-    });
+// CUSTOMER ROUTES
+const customerRoutes = require("./routes/customerRoutes");
+app.use("/api/customers", customerRoutes);
 
 // TEST ROUTE
 app.get("/", (req, res) => {
@@ -51,3 +41,18 @@ app.get("/api/health", (req, res) => {
             : "Disconnected"
     });
 });
+
+// CONNECT TO MONGODB ATLAS
+mongoose.connect(process.env.MONGODB_URI)
+    .then(() => {
+        console.log("Connected to MongoDB Atlas successfully!");
+
+        const PORT = process.env.PORT || 5000;
+
+        app.listen(PORT, () => {
+            console.log(`AUREVÉ Backend running on port ${PORT}`);
+        });
+    })
+    .catch((error) => {
+        console.error("MongoDB connection failed:", error.message);
+    });

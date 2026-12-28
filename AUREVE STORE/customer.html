@@ -188,7 +188,17 @@
 
 </div>
 
+
 <script>
+    // AUREVÉ CUSTOMER AUTHENTICATION — MONGODB
+
+    const API_BASE_URL = [
+        "localhost",
+        "127.0.0.1"
+    ].includes(window.location.hostname)
+        ? "http://localhost:5000"
+        : "https://aureve-backend-7bbo.onrender.com";
+
     // Switch between login and registration
     function showRegister() {
         document.getElementById("loginSection").classList.add("hidden");
@@ -200,15 +210,22 @@
         document.getElementById("loginSection").classList.remove("hidden");
     }
 
-    // Password hashing for this frontend demonstration
-    async function hashPassword(password, salt) {
-        const data = new TextEncoder().encode(salt + password);
+    // Save authenticated customer session
+    function saveCustomerSession(data) {
+        sessionStorage.setItem(
+            "aureveCustomerToken",
+            data.token
+        );
 
-        const hash = await crypto.subtle.digest("SHA-256", data);
-
-        return Array.from(new Uint8Array(hash))
-            .map(byte => byte.toString(16).padStart(2, "0"))
-            .join("");
+        sessionStorage.setItem(
+            "aureveCustomerLoggedIn",
+            JSON.stringify({
+                id: data.customer._id || data.customer.id,
+                name: data.customer.name,
+                email: data.customer.email,
+                phone: data.customer.phone
+            })
+        );
     }
 
     // Customer registration
@@ -222,13 +239,8 @@
         const phone = document.getElementById("registerPhone").value.trim();
         const password = document.getElementById("registerPassword").value;
 
-        let customers = JSON.parse(localStorage.getItem("aureveCustomers")) || [];
-
-        // Check existing email
-        const existingCustomer = customers.find(customer => customer.email === email);
-
-        if (existingCustomer) {
-            alert("This email is already registered. Please sign in.");
+        if (!name || !email || !phone || !password) {
+            alert("Please fill in all fields.");
             return;
         }
 
@@ -237,84 +249,104 @@
             return;
         }
 
-        // Generate a unique salt
-        const saltArray = crypto.getRandomValues(new Uint8Array(16));
-        const salt = Array.from(saltArray)
-            .map(byte => byte.toString(16).padStart(2, "0"))
-            .join("");
+        const submitButton = this.querySelector('button[type="submit"]');
 
-        const passwordHash = await hashPassword(password, salt);
+        if (submitButton) submitButton.disabled = true;
 
-        const newCustomer = {
-            id: Date.now(),
-            name: name,
-            email: email,
-            phone: phone,
-            salt: salt,
-            passwordHash: passwordHash
-        };
+        try {
+            const response = await fetch(
+                `${API_BASE_URL}/api/customers/register`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        name,
+                        email,
+                        phone,
+                        password
+                    })
+                }
+            );
 
-        customers.push(newCustomer);
+            const data = await response.json();
 
-        localStorage.setItem("aureveCustomers", JSON.stringify(customers));
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || "Registration failed.");
+            }
 
-        alert("Account created successfully! You can now sign in.");
+            saveCustomerSession(data);
 
-        document.getElementById("customerRegisterForm").reset();
+            alert("Welcome to AUREVÉ, " + data.customer.name + "!");
 
-        showLogin();
+            window.location.href = "account.html";
+
+        } catch (error) {
+            console.error("Registration error:", error);
+            alert(error.message || "Unable to create your account. Please try again.");
+        } finally {
+            if (submitButton) submitButton.disabled = false;
+        }
     });
 
-// Customer login
-document.getElementById("customerLoginForm")
-    .addEventListener("submit", async function(event) {
+    // Customer login
+    document.getElementById("customerLoginForm")
+        .addEventListener("submit", async function(event) {
 
-    event.preventDefault();
+        event.preventDefault();
 
-    const email = document.getElementById("loginEmail")
-        .value.trim().toLowerCase();
+        const email = document.getElementById("loginEmail")
+            .value.trim().toLowerCase();
 
-    const password = document.getElementById("loginPassword").value;
+        const password = document.getElementById("loginPassword").value;
 
-    const customers = JSON.parse(
-        localStorage.getItem("aureveCustomers")
-    ) || [];
+        if (!email || !password) {
+            alert("Please enter your email and password.");
+            return;
+        }
 
-    const customer = customers.find(
-        user => user.email === email
-    );
+        const submitButton = this.querySelector('button[type="submit"]');
 
-    if (!customer) {
-        alert("Account not found. Please create an account.");
-        return;
-    }
+        if (submitButton) submitButton.disabled = true;
 
-    const passwordHash = await hashPassword(
-        password,
-        customer.salt
-    );
+        try {
+            const response = await fetch(
+                `${API_BASE_URL}/api/customers/login`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        email,
+                        password
+                    })
+                }
+            );
 
-    if (passwordHash !== customer.passwordHash) {
-        alert("Incorrect password. Please try again.");
-        return;
-    }
+            const data = await response.json();
 
-    sessionStorage.setItem(
-        "aureveCustomerLoggedIn",
-        JSON.stringify({
-            id: customer.id,
-            name: customer.name,
-            email: customer.email
-        })
-    );
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || "Login failed.");
+            }
 
-    alert("Welcome back, " + customer.name + "!");
+            saveCustomerSession(data);
 
-    // Temporary redirect until we build the customer dashboard
-    window.location.href = "index.html";
-});
+            alert("Welcome back, " + data.customer.name + "!");
+
+            window.location.href = "account.html";
+
+        } catch (error) {
+            console.error("Login error:", error);
+            alert(error.message || "Unable to sign in. Please try again.");
+        } finally {
+            if (submitButton) submitButton.disabled = false;
+        }
+    });
 
 </script>
+
 </body>
 </html>
 
