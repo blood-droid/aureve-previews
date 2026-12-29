@@ -113,7 +113,7 @@ router.patch("/:id/status", async (req, res) => {
         const order = await Order.findByIdAndUpdate(
             req.params.id,
             { $set: updates },
-            { new: true, runValidators: true }
+            { returnDocument: "after", runValidators: true }
         );
 
         // Create a customer notification only for a real status change
