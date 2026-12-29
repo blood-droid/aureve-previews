@@ -60,6 +60,41 @@
             font-size: 12px;
             font-weight: 600;
         }
+        /* AUREVÉ CUSTOMER NOTIFICATIONS */
+
+.notification-item {
+    padding: 16px;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    margin-bottom: 12px;
+    background: #fff;
+    transition: background 0.2s ease;
+}
+
+.notification-item.unread {
+    background: #f1f2f4;
+    border-left: 4px solid #111214;
+}
+
+.notification-item p {
+    margin-bottom: 6px;
+}
+
+.notification-date {
+    color: #9298A1;
+    font-size: 12px;
+}
+
+.notification-status {
+    font-size: 12px;
+    font-weight: 700;
+    color: #555b65;
+    text-transform: uppercase;
+}
+
+.notification-read-btn {
+    font-size: 12px;
+}
     </style>
 </head>
 
@@ -124,6 +159,53 @@
 
             </section>
 
+            <!-- CUSTOMER NOTIFICATION CENTRE -->
+<section class="content-card mb-4" id="notificationCard">
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+
+        <button
+            type="button"
+            id="notificationToggle"
+            class="btn btn-outline-dark position-relative"
+            aria-expanded="false"
+            aria-controls="notificationPanel">
+
+            <i class="bi bi-bell"></i>
+            Notifications
+
+            <span
+                id="notificationUnreadCount"
+                class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+                style="display:none;">
+                0
+            </span>
+
+        </button>
+
+        <button
+            type="button"
+            id="markAllNotificationsRead"
+            class="btn btn-outline-secondary btn-sm">
+            Mark all as read
+        </button>
+
+    </div>
+
+    <div id="notificationPanel" class="mt-4" hidden>
+
+        <div id="notificationList"></div>
+
+        <p
+            id="noNotifications"
+            class="text-center muted py-3 mb-0"
+            style="display:none;">
+            No notifications yet.
+        </p>
+
+    </div>
+
+</section>
             <!-- ORDERS -->
             <section class="content-card" id="orders">
 
@@ -309,6 +391,171 @@
         }
     }
 
+
+// LOAD CUSTOMER NOTIFICATIONS FROM MONGODB
+async function loadNotifications() {
+    const notificationList = document.getElementById("notificationList");
+    const noNotifications = document.getElementById("noNotifications");
+    const unreadBadge = document.getElementById("notificationUnreadCount");
+
+    notificationList.innerHTML = "";
+
+    try {
+        const response = await fetch(
+            `${API_BASE_URL}/api/notifications`,
+            {
+                headers: {
+                    "Authorization": `Bearer ${token}`
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || "Unable to load notifications.");
+        }
+
+        const notifications = data.notifications || [];
+        const unreadCount = data.unreadCount || 0;
+
+        unreadBadge.textContent = unreadCount;
+        unreadBadge.style.display = unreadCount > 0 ? "inline-block" : "none";
+
+        if (notifications.length === 0) {
+            noNotifications.style.display = "block";
+            return;
+        }
+
+        noNotifications.style.display = "none";
+
+        notifications.forEach(notification => {
+            const item = document.createElement("div");
+
+            item.className = "notification-item";
+
+            if (!notification.isRead) {
+                item.classList.add("unread");
+            }
+
+            const heading = document.createElement("h6");
+            heading.className = "fw-bold mb-2";
+            heading.textContent = notification.title || "Order Update";
+
+            const message = document.createElement("p");
+            message.textContent = notification.message;
+
+            const status = document.createElement("div");
+            status.className = "notification-status mb-2";
+            status.textContent = `Status: ${notification.orderStatus}`;
+
+            const date = document.createElement("div");
+            date.className = "notification-date";
+            date.textContent = new Date(notification.createdAt).toLocaleString();
+
+            item.append(heading, message, status, date);
+
+            if (!notification.isRead) {
+                const readButton = document.createElement("button");
+
+                readButton.type = "button";
+                readButton.className =
+                    "btn btn-outline-dark btn-sm notification-read-btn mt-2";
+
+                readButton.textContent = "Mark as read";
+
+                readButton.addEventListener("click", async () => {
+                    await markNotificationRead(notification._id);
+                });
+
+                item.appendChild(readButton);
+            }
+
+            notificationList.appendChild(item);
+        });
+
+    } catch (error) {
+        console.error("Notification error:", error);
+        noNotifications.style.display = "block";
+        noNotifications.textContent =
+            "Unable to load notifications. Please refresh.";
+    }
+}
+
+
+// MARK ONE NOTIFICATION AS READ
+async function markNotificationRead(notificationId) {
+    try {
+        const response = await fetch(
+            `${API_BASE_URL}/api/notifications/${encodeURIComponent(notificationId)}/read`,
+            {
+                method: "PATCH",
+                headers: {
+                    "Authorization": `Bearer ${token}`
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || "Unable to update notification.");
+        }
+
+        await loadNotifications();
+
+    } catch (error) {
+        console.error("Mark notification read error:", error);
+        alert("Unable to mark notification as read.");
+    }
+}
+
+
+// MARK ALL NOTIFICATIONS AS READ
+async function markAllNotificationsRead() {
+    try {
+        const response = await fetch(
+            `${API_BASE_URL}/api/notifications/read-all`,
+            {
+                method: "PATCH",
+                headers: {
+                    "Authorization": `Bearer ${token}`
+                }
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || "Unable to update notifications.");
+        }
+
+        await loadNotifications();
+
+    } catch (error) {
+        console.error("Mark all notifications read error:", error);
+        alert("Unable to update notifications.");
+    }
+}
+
+
+// NOTIFICATION PANEL TOGGLE
+document.getElementById("notificationToggle").addEventListener("click", () => {
+    const panel = document.getElementById("notificationPanel");
+    const toggle = document.getElementById("notificationToggle");
+
+    panel.hidden = !panel.hidden;
+
+    toggle.setAttribute("aria-expanded", String(!panel.hidden));
+});
+
+
+// MARK ALL BUTTON
+document.getElementById("markAllNotificationsRead").addEventListener(
+    "click",
+    markAllNotificationsRead
+);
+
     // Logout
     function logout() {
         sessionStorage.removeItem("aureveCustomerToken");
@@ -319,14 +566,15 @@
 
     // Start account page
     async function loadCustomerAccount() {
-        if (!token) return;
+    if (!token) return;
 
-        await displayProfile();
+    await displayProfile();
 
-        if (loggedInCustomer) {
-            await displayCustomerOrders();
-        }
+    if (loggedInCustomer) {
+        await displayCustomerOrders();
+        await loadNotifications();
     }
+}
 
     loadCustomerAccount();
 </script>

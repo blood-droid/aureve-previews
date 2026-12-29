@@ -26,6 +26,9 @@ app.use("/api/mpesa", mpesaRoutes);
 const customerRoutes = require("./routes/customerRoutes");
 app.use("/api/customers", customerRoutes);
 
+// NOTIFICATION ROUTES
+const notificationRoutes = require("./routes/notificationRoutes");
+app.use("/api/notifications", notificationRoutes);
 // TEST ROUTE
 app.get("/", (req, res) => {
     res.send("Welcome to AUREVÉ Backend!");

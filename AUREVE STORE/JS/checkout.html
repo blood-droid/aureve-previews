@@ -11,7 +11,7 @@
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="CSS/style.css">
 
     <style>
         body {
@@ -305,6 +305,11 @@
 <script>
     const CART_STORAGE_KEY = "aureveCart";
 
+    const API_BASE_URL =
+    window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1"
+        ? "http://localhost:5000"
+        : "https://aureve-backend-7bbo.onrender.com";
     let cart = [];
 
     try {
@@ -369,26 +374,27 @@
 
     displayCheckout();
 // Automatically fill details for logged-in customers
-const customerSession = sessionStorage.getItem("aureveCustomerLoggedIn");
+const customerSession = sessionStorage.getItem(
+    "aureveCustomerLoggedIn"
+);
 
 if (customerSession) {
-    const loggedInCustomer = JSON.parse(customerSession);
+    try {
+        const loggedInCustomer = JSON.parse(customerSession);
 
-    const customers = JSON.parse(
-        localStorage.getItem("aureveCustomers")
-    ) || [];
+        document.querySelector('[name="fullName"]').value =
+            loggedInCustomer.name || "";
 
-    const customer = customers.find(
-        user => user.id === loggedInCustomer.id
-    );
+        document.querySelector('[name="email"]').value =
+            loggedInCustomer.email || "";
 
-    if (customer) {
-        document.querySelector('[name="fullName"]').value = customer.name;
-        document.querySelector('[name="email"]').value = customer.email;
-        document.querySelector('[name="phone"]').value = customer.phone;
+        document.querySelector('[name="phone"]').value =
+            loggedInCustomer.phone || "";
+
+    } catch (error) {
+        console.error("Unable to load customer details:", error);
     }
 }
-    
 
 document.getElementById("checkoutForm").addEventListener("submit", async function(event) {
 
@@ -417,9 +423,14 @@ document.getElementById("checkoutForm").addEventListener("submit", async functio
 
         let customerId = null;
 
-        if (customerSession) {
-            customerId = JSON.parse(customerSession).id || null;
-        }
+if (customerSession) {
+    const loggedInCustomer = JSON.parse(customerSession);
+
+    customerId =
+        loggedInCustomer.id ||
+        loggedInCustomer._id ||
+        null;
+}
 
         const orderData = {
 
@@ -444,8 +455,8 @@ document.getElementById("checkoutForm").addEventListener("submit", async functio
         };
 
         // SEND ORDER TO BACKEND
-        const response = await fetch(
-            "https://aureve-backend-7bbo.onrender.com/api/orders",
+            const response = await fetch(
+    `${API_BASE_URL}/api/orders`,
             {
                 method: "POST",
 

@@ -5,6 +5,8 @@ const router = express.Router();
 
 const Order = require("../models/order");
 const Product = require("../models/product");
+const Customer = require("../models/customer");
+const Notification = require("../models/notification");
 
 // GET ALL ORDERS
 router.get("/", async (req, res) => {
@@ -26,6 +28,7 @@ router.get("/", async (req, res) => {
         });
     }
 });
+
 
 
 // UPDATE ORDER AND PAYMENT STATUS
@@ -85,6 +88,18 @@ router.patch("/:id/status", async (req, res) => {
             });
         }
 
+        // Get the existing order before updating
+        const existingOrder = await Order.findById(req.params.id);
+
+        if (!existingOrder) {
+            return res.status(404).json({
+                success: false,
+                message: "Order not found."
+            });
+        }
+
+        const previousStatus = existingOrder.orderStatus;
+
         const updates = {};
 
         if (orderStatus !== undefined) {
@@ -101,11 +116,48 @@ router.patch("/:id/status", async (req, res) => {
             { new: true, runValidators: true }
         );
 
-        if (!order) {
-            return res.status(404).json({
-                success: false,
-                message: "Order not found."
-            });
+        // Create a customer notification only for a real status change
+        if (
+            orderStatus !== undefined &&
+            previousStatus !== orderStatus
+        ) {
+            try {
+                let customer = null;
+
+                // First try the customer ID
+                if (
+                    existingOrder.customerId &&
+                    mongoose.isValidObjectId(existingOrder.customerId)
+                ) {
+                    customer = await Customer.findById(
+                        existingOrder.customerId
+                    );
+                }
+
+                // Fall back to the order email for older orders
+                if (!customer && existingOrder.email) {
+                    customer = await Customer.findOne({
+                        email: existingOrder.email.toLowerCase().trim()
+                    });
+                }
+
+                if (customer) {
+                    await Notification.create({
+                        customerId: customer._id,
+                        orderId: order._id,
+                        orderReference: order.reference,
+                        title: "Order Update",
+                        message: `Your order ${order.reference} is now ${orderStatus}.`,
+                        orderStatus: orderStatus
+                    });
+                }
+            } catch (notificationError) {
+                // Do not fail the order update if notification creation fails
+                console.error(
+                    "Notification creation error:",
+                    notificationError.message
+                );
+            }
         }
 
         res.json({
