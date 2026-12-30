@@ -28,21 +28,60 @@ function formatPhone(phone) {
 }
 
 // GENERATE ACCESS TOKEN
+
+async function readSafaricomResponse(response, requestName) {
+    const responseText = await response.text();
+console.log(
+    "Safaricom response headers:",
+    Object.fromEntries(response.headers.entries())
+);
+    console.log(
+        `Safaricom ${requestName} HTTP status:`,
+        response.status
+    );
+
+    console.log(
+        `Safaricom ${requestName} response:`,
+        responseText || "[EMPTY RESPONSE]"
+    );
+
+    if (!responseText.trim()) {
+        throw new Error(
+            `Safaricom ${requestName} returned an empty response. HTTP ${response.status}`
+        );
+    }
+
+    try {
+        return JSON.parse(responseText);
+    } catch (error) {
+        throw new Error(
+            `Safaricom ${requestName} returned invalid JSON. HTTP ${response.status}`
+        );
+    }
+}
+
 async function getAccessToken() {
     const credentials = Buffer.from(
         `${process.env.MPESA_CONSUMER_KEY}:${process.env.MPESA_CONSUMER_SECRET}`
     ).toString("base64");
 
+    console.log("M-Pesa OAuth URL:", BASE_URL);
+
     const response = await fetch(
         `${BASE_URL}/oauth/v1/generate?grant_type=client_credentials`,
         {
+            method: "GET",
             headers: {
-                Authorization: `Basic ${credentials}`
+                "Authorization": `Basic ${credentials}`,
+                "Accept": "application/json"
             }
         }
     );
 
-    const data = await response.json();
+    const data = await readSafaricomResponse(
+        response,
+        "Access Token"
+    );
 
     if (!response.ok || !data.access_token) {
         throw new Error("Could not authenticate with Safaricom.");
@@ -169,8 +208,10 @@ const timestamp =
             }
         );
 
-        const data = await stkResponse.json();
-
+       const data = await readSafaricomResponse(
+    stkResponse,
+    "STK Push"
+);
         if (!stkResponse.ok || data.ResponseCode !== "0") {
             return res.status(400).json({
                 success: false,
@@ -203,21 +244,34 @@ const timestamp =
 
 // RECEIVE SAFARICOM PAYMENT CALLBACK
 router.post("/callback", async (req, res) => {
+console.log("========== AUREVE CALLBACK RECEIVED ==========");
+console.log("Callback body:", JSON.stringify(req.body, null, 2));
+
     try {
         const callback = req.body?.Body?.stkCallback;
 
-        if (!callback) {
-            return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
-        }
-
+       if (!callback) {
+    console.error("M-Pesa callback received without stkCallback.");
+    return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
+}
         const order = await Order.findOne({
             mpesaCheckoutRequestId: callback.CheckoutRequestID
         });
 
-        if (!order || order.paymentStatus === "Paid") {
-            return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
-        }
+        if (!order) {
+    console.error(
+        "No order found for CheckoutRequestID:",
+        callback.CheckoutRequestID
+    );
 
+    return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
+}
+
+if (order.paymentStatus === "Paid") {
+    console.log("Order already marked as Paid:", order._id);
+
+    return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
+}
         if (Number(callback.ResultCode) === 0) {
             const items = callback.CallbackMetadata?.Item || [];
 
