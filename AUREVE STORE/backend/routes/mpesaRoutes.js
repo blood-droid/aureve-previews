@@ -273,6 +273,14 @@ if (order.paymentStatus === "Paid") {
     return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
 }
         if (Number(callback.ResultCode) === 0) {
+            console.log("SUCCESS CALLBACK DETECTED!");
+console.log("Checkout Request ID:", callback.CheckoutRequestID);
+console.log("Callback Metadata:", JSON.stringify(
+    callback.CallbackMetadata,
+    null,
+    2
+));
+console.log("Expected order amount:", order.subtotal);
             const items = callback.CallbackMetadata?.Item || [];
 
             const getItem = name =>
@@ -286,7 +294,11 @@ if (order.paymentStatus === "Paid") {
                 !Number.isFinite(paidAmount) ||
                 paidAmount !== Math.round(Number(order.subtotal))
             ) {
-                console.error("M-Pesa callback verification failed.");
+                console.error("M-Pesa callback verification failed.", {
+    receipt,
+    paidAmount,
+    expectedAmount: Math.round(Number(order.subtotal))
+});
                 return res.json({
                     ResultCode: 0,
                     ResultDesc: "Accepted"
